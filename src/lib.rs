@@ -1,0 +1,27 @@
+pub mod browser;
+pub mod cache;
+pub mod error;
+pub mod image_proc;
+pub mod params;
+pub mod routes;
+
+use axum::{routing::get, Router};
+use tower_http::{cors::CorsLayer, trace::TraceLayer};
+
+use crate::routes::{
+    capture_v1, health, index, list_browsers, placeholder, screenshot_query, AppState,
+};
+
+pub fn build_router(state: AppState) -> Router {
+    Router::new()
+        .route("/", get(index))
+        .route("/health", get(health))
+        .route("/browsers", get(list_browsers))
+        .route("/placeholder.png", get(placeholder))
+        .route("/snap/{*url}", get(capture_v1))
+        .route("/v1/{*url}", get(capture_v1))
+        .route("/screenshot", get(screenshot_query))
+        .with_state(state)
+        .layer(CorsLayer::permissive())
+        .layer(TraceLayer::new_for_http())
+}

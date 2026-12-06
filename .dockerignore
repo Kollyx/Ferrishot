@@ -1,0 +1,6 @@
+target/
+.git/
+*.png
+*.jpg
+*.jpeg
+*.webp
