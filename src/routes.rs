@@ -54,7 +54,7 @@ pub struct BrowsersResponse {
 
 pub async fn index() -> Json<ServiceInfo> {
     Json(ServiceInfo {
-        name: "Snaptor",
+        name: "Ferrishot",
         version: env!("CARGO_PKG_VERSION"),
         endpoints: &[
             "GET /snap/{url}",
@@ -163,7 +163,7 @@ async fn handle_screenshot(
             .status(StatusCode::TEMPORARY_REDIRECT)
             .header(header::LOCATION, "/placeholder.png")
             .header(header::CACHE_CONTROL, "no-store")
-            .header("X-Snaptor-Status", "QUEUED")
+            .header("X-Ferrishot-Status", "QUEUED")
             .body(Body::empty())
             .unwrap());
     }
@@ -198,10 +198,10 @@ fn build_image_response(
         .unwrap();
 
     if let Ok(v) = HeaderValue::from_str(browser) {
-        res.headers_mut().insert("X-Snaptor-Browser", v);
+        res.headers_mut().insert("X-Ferrishot-Browser", v);
     }
     if let Ok(v) = HeaderValue::from_str(cache_status) {
-        res.headers_mut().insert("X-Snaptor-Cache", v);
+        res.headers_mut().insert("X-Ferrishot-Cache", v);
     }
     res
 }
