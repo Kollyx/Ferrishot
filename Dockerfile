@@ -7,7 +7,7 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock* ./
 COPY src ./src
 
-RUN cargo build --release --bin Ferrishot
+RUN cargo build --release --bin ferrishot
 
 FROM debian:bookworm-slim AS runtime
 
