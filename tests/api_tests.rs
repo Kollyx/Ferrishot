@@ -43,17 +43,9 @@ async fn health_and_index_and_browsers_work() {
         .await
         .unwrap();
     assert_eq!(res.status(), StatusCode::OK);
-    assert!(res.headers()["content-type"]
-        .to_str()
-        .unwrap()
-        .contains("text/html"));
-
-    let res = app
-        .clone()
-        .oneshot(Request::builder().uri("/info").body(Body::empty()).unwrap())
-        .await
-        .unwrap();
-    assert_eq!(res.status(), StatusCode::OK);
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json["name"], "Ferrishot");
 
     let res = app
         .clone()

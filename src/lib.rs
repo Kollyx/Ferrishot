@@ -10,14 +10,13 @@ use axum::{routing::get, Router};
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 
 use crate::routes::{
-    capture_v1, favicon_path, favicon_query, health, home, index, list_browsers, placeholder,
+    capture_v1, favicon_path, favicon_query, health, index, list_browsers, placeholder,
     screenshot_query, AppState,
 };
 
 pub fn build_router(state: AppState) -> Router {
     Router::new()
-        .route("/", get(home))
-        .route("/info", get(index))
+        .route("/", get(index))
         .route("/health", get(health))
         .route("/browsers", get(list_browsers))
         .route("/placeholder.png", get(placeholder))

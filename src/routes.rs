@@ -4,7 +4,7 @@ use axum::{
     body::Body,
     extract::{Path, Query, State},
     http::{header, HeaderValue, StatusCode},
-    response::{Html, Response},
+    response::Response,
     Json,
 };
 use serde::Serialize;
@@ -55,12 +55,6 @@ pub struct HealthResponse {
 #[derive(Serialize)]
 pub struct BrowsersResponse {
     browsers: Vec<BrowserInfo>,
-}
-
-const HOME_HTML: &str = include_str!("../index.html");
-
-pub async fn home() -> Html<&'static str> {
-    Html(HOME_HTML)
 }
 
 pub async fn index() -> Json<ServiceInfo> {
