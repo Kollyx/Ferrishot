@@ -24,10 +24,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
+      - name: Checkout (SHA-256 compatible)
+        run: |
+          git clone --depth=1 --branch "${GITHUB_REF_NAME:-main}" \
+            "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
