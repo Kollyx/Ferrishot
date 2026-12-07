@@ -89,7 +89,6 @@ exec /usr/local/bin/Ferrishot "$@"
 EOF
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-VOLUME ["/data"]
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
