@@ -30,6 +30,8 @@
 | `GET /snap/{url}`           | Friendly screenshot endpoint supporting unencoded domains, optional `{browser}/`, and optional `{w}x{h}/` or `{w}/` segments. |
 | `GET /v1/{url}`             | Screenshot endpoint supporting the same friendly path segments or percent-encoded URLs.                                             |
 | `GET /screenshot?url={url}` | Captures a screenshot of the target URL passed as the `url` query parameter.                                                      |
+| `GET /favicon/{url}`        | Fetches the site's favicon (`<link rel="icon">` / `apple-touch-icon` / `/favicon.ico`), with optional `size`/`w`/`h`/`format`.    |
+| `GET /favicon?url={url}`    | Query-parameter variant of the favicon endpoint.                                                                                  |
 | `GET /placeholder.png`      | Lightweight PNG placeholder returned when `wait=false` triggers a background capture.                                             |
 
 ### Friendly URL Formats

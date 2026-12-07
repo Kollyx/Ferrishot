@@ -80,7 +80,7 @@ pub fn apply_dimensions(
     }
 }
 
-fn encode_image(
+pub fn encode_image(
     img: &DynamicImage,
     format: OutputFormat,
     quality: u8,

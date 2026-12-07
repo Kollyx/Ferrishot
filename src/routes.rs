@@ -4,7 +4,7 @@ use axum::{
     body::Body,
     extract::{Path, Query, State},
     http::{header, HeaderValue, StatusCode},
-    response::Response,
+    response::{Html, Response},
     Json,
 };
 use serde::Serialize;
@@ -13,6 +13,7 @@ use crate::{
     browser::{capture_screenshot, BrowserInfo, BrowserRegistry},
     cache::ScreenshotCache,
     error::AppError,
+    favicon::{fetch_favicon, FaviconQuery, ResolvedFaviconOptions},
     image_proc::{generate_placeholder_png, process_image},
     params::{ResolvedOptions, ScreenshotQuery},
 };
@@ -56,6 +57,12 @@ pub struct BrowsersResponse {
     browsers: Vec<BrowserInfo>,
 }
 
+const HOME_HTML: &str = include_str!("../index.html");
+
+pub async fn home() -> Html<&'static str> {
+    Html(HOME_HTML)
+}
+
 pub async fn index() -> Json<ServiceInfo> {
     Json(ServiceInfo {
         name: "Ferrishot",
@@ -66,6 +73,8 @@ pub async fn index() -> Json<ServiceInfo> {
             "GET /snap/{w}x{h}/{url}",
             "GET /v1/{url}",
             "GET /screenshot?url={url}",
+            "GET /favicon/{url}",
+            "GET /favicon?url={url}",
             "GET /browsers",
             "GET /placeholder.png",
             "GET /health",
@@ -122,6 +131,56 @@ pub async fn screenshot_query(
     Query(query): Query<ScreenshotQuery>,
 ) -> Result<Response, AppError> {
     handle_screenshot(state, None, query).await
+}
+
+pub async fn favicon_path(
+    State(state): State<AppState>,
+    Path(raw_url): Path<String>,
+    Query(query): Query<FaviconQuery>,
+) -> Result<Response, AppError> {
+    handle_favicon(state, Some(&raw_url), query).await
+}
+
+pub async fn favicon_query(
+    State(state): State<AppState>,
+    Query(query): Query<FaviconQuery>,
+) -> Result<Response, AppError> {
+    handle_favicon(state, None, query).await
+}
+
+async fn handle_favicon(
+    state: AppState,
+    path_url: Option<&str>,
+    query: FaviconQuery,
+) -> Result<Response, AppError> {
+    let opts = ResolvedFaviconOptions::from_request(path_url, query)?;
+    let cache_key = opts.cache_key();
+
+    if !opts.requeue {
+        if let Some(cached) = state.cache.get(&cache_key).await {
+            return Ok(build_image_response(
+                cached.bytes,
+                &cached.content_type,
+                &cached.browser,
+                &cache_key,
+                "HIT",
+            ));
+        }
+    }
+
+    let (bytes, content_type) = fetch_favicon(&opts).await?;
+    state
+        .cache
+        .put(cache_key.clone(), bytes.clone(), &content_type, "favicon")
+        .await;
+
+    Ok(build_image_response(
+        bytes,
+        &content_type,
+        "favicon",
+        &cache_key,
+        "MISS",
+    ))
 }
 
 async fn handle_screenshot(

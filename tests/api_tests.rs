@@ -10,6 +10,7 @@ use ferrishot::{
     browser::BrowserRegistry,
     build_router,
     cache::{ScreenshotCache, MIN_PREVIEW_TTL_SECS},
+    favicon::{extract_favicon_candidates, FaviconQuery, ResolvedFaviconOptions},
     image_proc::{apply_dimensions, process_image},
     params::{BrowserKind, ColorScheme, FitMode, OutputFormat, ResolvedOptions, ScreenshotQuery},
     routes::AppState,
@@ -35,6 +36,24 @@ fn sample_png(w: u32, h: u32) -> Vec<u8> {
 #[tokio::test]
 async fn health_and_index_and_browsers_work() {
     let app = build_router(test_state());
+
+    let res = app
+        .clone()
+        .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+    assert!(res.headers()["content-type"]
+        .to_str()
+        .unwrap()
+        .contains("text/html"));
+
+    let res = app
+        .clone()
+        .oneshot(Request::builder().uri("/info").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
 
     let res = app
         .clone()
@@ -92,6 +111,8 @@ async fn invalid_params_return_400() {
         "/v1/https%3A%2F%2Fexample.com?format=bmp",
         "/v1/ftp%3A%2F%2Fexample.com",
         "/screenshot",
+        "/favicon",
+        "/favicon/example.com?size=0",
     ];
 
     for uri in cases {
@@ -256,4 +277,40 @@ async fn hashed_preview_keys_and_cache_roundtrip() {
     assert_eq!(hit.bytes, vec![1, 2, 3, 4]);
     assert_eq!(hit.content_type, "image/png");
     assert_eq!(hit.browser, "chrome");
+}
+
+#[test]
+fn favicon_html_extraction_and_options_work() {
+    let html = r#"
+        <html><head>
+            <link rel="apple-touch-icon" href="/apple-icon.png">
+            <link rel="icon" type="image/png" href="/assets/icon-32.png">
+            <link rel="icon" href="data:image/png;base64,AAAA">
+        </head></html>
+    "#;
+    let base = url::Url::parse("https://example.com/blog/post").unwrap();
+    let candidates = extract_favicon_candidates(html, &base);
+    assert_eq!(
+        candidates,
+        vec![
+            url::Url::parse("https://example.com/assets/icon-32.png").unwrap(),
+            url::Url::parse("https://example.com/apple-icon.png").unwrap(),
+        ]
+    );
+
+    let opts = ResolvedFaviconOptions::from_request(
+        Some("example.com"),
+        FaviconQuery {
+            size: Some(64),
+            format: Some("png".into()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(opts.url, "https://example.com/");
+    assert_eq!(opts.w, Some(64));
+    assert_eq!(opts.h, Some(64));
+    assert_eq!(opts.format, Some(OutputFormat::Png));
+    assert!(opts.cache_key().starts_with("fav_"));
+    assert!(opts.cache_key().ends_with(".png"));
 }
