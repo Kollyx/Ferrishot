@@ -1,6 +1,11 @@
 use std::{net::SocketAddr, time::Duration};
 
-use ferrishot::{browser::BrowserRegistry, build_router, routes::AppState};
+use ferrishot::{
+    browser::BrowserRegistry,
+    build_router,
+    cache::{ScreenshotCache, MIN_PREVIEW_TTL_SECS},
+    routes::AppState,
+};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 #[tokio::main]
@@ -21,12 +26,27 @@ async fn main() {
     let cache_ttl_secs: u64 = std::env::var("FERRISHOT_CACHE_TTL")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(3600);
+        .unwrap_or(MIN_PREVIEW_TTL_SECS)
+        .max(MIN_PREVIEW_TTL_SECS);
+    let redis_url = std::env::var("FERRISHOT_REDIS_URL")
+        .or_else(|_| std::env::var("REDIS_URL"))
+        .ok();
 
     let registry = BrowserRegistry::detect();
     tracing::info!(browsers = ?registry.list(), "detected browsers");
 
-    let state = AppState::new(registry, Duration::from_secs(cache_ttl_secs));
+    let cache = ScreenshotCache::with_redis(
+        Duration::from_secs(cache_ttl_secs),
+        redis_url.as_deref(),
+    )
+    .await;
+    tracing::info!(
+        redis_enabled = cache.is_redis_enabled(),
+        ttl_secs = cache_ttl_secs,
+        "initialized preview cache"
+    );
+
+    let state = AppState::with_cache(registry, cache);
     let app = build_router(state);
 
     let addr: SocketAddr = format!("{host}:{port}")

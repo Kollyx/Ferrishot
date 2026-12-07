@@ -9,6 +9,7 @@ use image::{DynamicImage, GenericImageView, ImageFormat, Rgba, RgbaImage};
 use ferrishot::{
     browser::BrowserRegistry,
     build_router,
+    cache::{ScreenshotCache, MIN_PREVIEW_TTL_SECS},
     image_proc::{apply_dimensions, process_image},
     params::{BrowserKind, ColorScheme, FitMode, OutputFormat, ResolvedOptions, ScreenshotQuery},
     routes::AppState,
@@ -213,4 +214,46 @@ fn image_resizing_handles_all_width_and_height_modes() {
     assert_eq!(ct, "image/jpeg");
     let decoded = image::load_from_memory(&encoded).unwrap();
     assert_eq!(decoded.dimensions(), (400, 300));
+}
+
+#[tokio::test]
+async fn hashed_preview_keys_and_cache_roundtrip() {
+    assert_eq!(MIN_PREVIEW_TTL_SECS, 86_400);
+
+    let a = ResolvedOptions::from_request(
+        Some("https://example.com"),
+        ScreenshotQuery {
+            w: Some(800),
+            format: Some("png".into()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let b = ResolvedOptions::from_request(
+        Some("https://example.com"),
+        ScreenshotQuery {
+            w: Some(640),
+            format: Some("jpeg".into()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+
+    let key_a = a.cache_key(BrowserKind::Chrome);
+    let key_b = b.cache_key(BrowserKind::Chrome);
+
+    assert!(key_a.ends_with(".png"));
+    assert!(key_b.ends_with(".jpg"));
+    assert_ne!(key_a, key_b);
+    // Same site URL shares the same 16-char SHA-256 site prefix
+    assert_eq!(&key_a[..16], &key_b[..16]);
+
+    let cache = ScreenshotCache::new(Duration::from_secs(MIN_PREVIEW_TTL_SECS));
+    cache
+        .put(key_a.clone(), vec![1, 2, 3, 4], "image/png", "chrome")
+        .await;
+    let hit = cache.get(&key_a).await.expect("expected cache hit");
+    assert_eq!(hit.bytes, vec![1, 2, 3, 4]);
+    assert_eq!(hit.content_type, "image/png");
+    assert_eq!(hit.browser, "chrome");
 }

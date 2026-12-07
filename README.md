@@ -118,11 +118,12 @@ All captures have a 30-second timeout (`504 Gateway Timeout` if exceeded).
 
 | Header                | Example                  | Description                                                      |
 | --------------------- | ------------------------ | ---------------------------------------------------------------- |
-| `Content-Type`      | `image/png`            | `image/png`, `image/jpeg`, or `image/webp`.                |
-| `Cache-Control`     | `public, max-age=3600` | HTTP cache directive (or `no-store` for placeholders/`307`). |
-| `X-Ferrishot-Browser` | `firefox`              | Actual browser engine used for the capture.                      |
-| `X-Ferrishot-Cache`   | `HIT` / `MISS`       | Whether the response was served from the in-memory cache.        |
-| `X-Ferrishot-Status`  | `QUEUED`               | Present on `307` responses when `wait=false`.                |
+| `Content-Type`        | `image/png`                          | `image/png`, `image/jpeg`, or `image/webp`.                                                      |
+| `Cache-Control`       | `public, max-age=86400`              | HTTP cache directive (or `no-store` for placeholders/`307`).                                     |
+| `X-Ferrishot-Browser` | `firefox`                            | Actual browser engine used for the capture.                                                      |
+| `X-Ferrishot-Cache`   | `HIT` / `MISS`                       | Whether the response was served from Redis / in-memory cache.                                    |
+| `X-Ferrishot-Key`     | `0f8e..._a1b2....png`                | Hashed preview image name (`{site_sha256}_{variant_sha256}.{ext}`) stored in Redis for >= 24h.   |
+| `X-Ferrishot-Status`  | `QUEUED`                             | Present on `307` responses when `wait=false`.                                                    |
 
 ### Error Responses
 
@@ -149,10 +150,11 @@ Errors are returned as JSON:
 
 | Variable                  | Default                          | Description                               |
 | ------------------------- | -------------------------------- | ----------------------------------------- |
-| `Ferrishot_HOST`          | `0.0.0.0`                      | Bind address for the HTTP server.         |
-| `Ferrishot_PORT`          | `3000`                         | TCP port for the HTTP server.             |
-| `Ferrishot_CACHE_TTL`     | `3600`                         | In-memory cache TTL in seconds.           |
-| `RUST_LOG`              | `Ferrishot=info,tower_http=info` | Tracing log filter.                       |
+| `FERRISHOT_HOST`          | `0.0.0.0`                        | Bind address for the HTTP server.                                        |
+| `FERRISHOT_PORT`          | `3000`                           | TCP port for the HTTP server.                                            |
+| `FERRISHOT_CACHE_TTL`     | `86400`                          | Preview cache TTL in seconds (minimum enforced: `86400` / 24 hours).     |
+| `FERRISHOT_REDIS_URL`     | —                                | Redis connection URL (falls back to `REDIS_URL`, or in-memory if unset). |
+| `RUST_LOG`                | `ferrishot=info,tower_http=info` | Tracing log filter.                                                      |
 | `Ferrishot_CHROME_PATH`   | —                               | Custom path to the Chrome binary.         |
 | `Ferrishot_EDGE_PATH`     | —                               | Custom path to the Microsoft Edge binary. |
 | `Ferrishot_FIREFOX_PATH`  | —                               | Custom path to the Firefox binary.        |
@@ -182,7 +184,7 @@ cargo run --release
 
 ## Docker
 
-The included multi-stage `Dockerfile` builds `Ferrishot` on `rust:1-bookworm` and packages it on `debian:bookworm-slim` with **Chromium** and **Firefox ESR** on all architectures, plus **Google Chrome**, **Microsoft Edge**, and **Brave** on `amd64`.
+The included multi-stage `Dockerfile` builds `Ferrishot` on `rust:1-bookworm` and packages it on `debian:bookworm-slim` with **Redis** (`redis-server` preconfigured for >= 24h preview caching), **Chromium**, and **Firefox ESR** on all architectures, plus **Google Chrome**, **Microsoft Edge**, and **Brave** on `amd64`.
 
 ```bash
 # Build the image

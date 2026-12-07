@@ -26,9 +26,13 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(registry: BrowserRegistry, cache_ttl: std::time::Duration) -> Self {
+        Self::with_cache(registry, ScreenshotCache::new(cache_ttl))
+    }
+
+    pub fn with_cache(registry: BrowserRegistry, cache: ScreenshotCache) -> Self {
         Self {
             registry,
-            cache: ScreenshotCache::new(cache_ttl),
+            cache,
             placeholder_png: Arc::new(generate_placeholder_png()),
         }
     }
@@ -133,8 +137,9 @@ async fn handle_screenshot(
         if let Some(cached) = state.cache.get(&cache_key).await {
             return Ok(build_image_response(
                 cached.bytes,
-                cached.content_type,
-                cached.browser,
+                &cached.content_type,
+                &cached.browser,
+                &cache_key,
                 "HIT",
             ));
         }
@@ -173,27 +178,29 @@ async fn handle_screenshot(
 
     state
         .cache
-        .put(cache_key, processed.clone(), content_type, kind.as_str())
+        .put(cache_key.clone(), processed.clone(), content_type, kind.as_str())
         .await;
 
     Ok(build_image_response(
         processed,
         content_type,
         kind.as_str(),
+        &cache_key,
         "MISS",
     ))
 }
 
 fn build_image_response(
     bytes: Vec<u8>,
-    content_type: &'static str,
-    browser: &'static str,
-    cache_status: &'static str,
+    content_type: &str,
+    browser: &str,
+    preview_key: &str,
+    cache_status: &str,
 ) -> Response {
     let mut res = Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, content_type)
-        .header(header::CACHE_CONTROL, "public, max-age=3600")
+        .header(header::CACHE_CONTROL, "public, max-age=86400")
         .body(Body::from(bytes))
         .unwrap();
 
@@ -202,6 +209,9 @@ fn build_image_response(
     }
     if let Ok(v) = HeaderValue::from_str(cache_status) {
         res.headers_mut().insert("X-Ferrishot-Cache", v);
+    }
+    if let Ok(v) = HeaderValue::from_str(preview_key) {
+        res.headers_mut().insert("X-Ferrishot-Key", v);
     }
     res
 }

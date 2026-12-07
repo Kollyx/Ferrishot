@@ -2,6 +2,7 @@ use std::str::FromStr;
 
 use percent_encoding::percent_decode_str;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use url::Url;
 
 use crate::error::AppError;
@@ -79,6 +80,14 @@ impl OutputFormat {
             OutputFormat::Png => "image/png",
             OutputFormat::Jpeg => "image/jpeg",
             OutputFormat::Webp => "image/webp",
+        }
+    }
+
+    pub fn extension(&self) -> &'static str {
+        match self {
+            OutputFormat::Png => "png",
+            OutputFormat::Jpeg => "jpg",
+            OutputFormat::Webp => "webp",
         }
     }
 }
@@ -308,7 +317,7 @@ impl ResolvedOptions {
     }
 
     pub fn cache_key(&self, resolved_browser: BrowserKind) -> String {
-        format!(
+        let raw = format!(
             "{}|w={:?}|h={:?}|vpw={}|vph={}|scale={:.2}|fp={}|b={}|theme={}|lang={:?}|fmt={:?}|q={}|fit={:?}",
             self.url,
             self.w,
@@ -323,8 +332,21 @@ impl ResolvedOptions {
             self.format,
             self.quality,
             self.fit,
-        )
+        );
+        let site_hash = sha256_hex(self.url.as_bytes());
+        let variant_hash = sha256_hex(raw.as_bytes());
+        format!("{}_{}.{}", &site_hash[..16], &variant_hash[..24], self.format.extension())
     }
+}
+
+pub fn sha256_hex(input: &[u8]) -> String {
+    let digest = Sha256::digest(input);
+    let mut out = String::with_capacity(digest.len() * 2);
+    for b in digest {
+        use std::fmt::Write;
+        let _ = write!(&mut out, "{b:02x}");
+    }
+    out
 }
 
 fn validate_lang(raw: &str) -> Result<String, AppError> {
